@@ -1,0 +1,313 @@
+\documentclass[aspectratio=169]{beamer}
+\usetheme{default}
+\usecolortheme{dove}
+
+% Minimalist black and white guide theme
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=black}
+\setbeamercolor{title}{fg=black}
+\setbeamercolor{frametitle}{fg=black}
+\setbeamerfont{title}{series=\bfseries,size=\Large}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\tiny\color{black},
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{black},
+    keywordstyle=\bfseries\color{black},
+    commentstyle=\color{gray},
+    stringstyle=\color{black}
+}
+
+\title{Building Stateful, Self-Correcting AI Agents}
+\subtitle{A Code-First Developer's Reference Guide}
+\author{Multi-Agent Pipeline Architecture}
+\date{June 2026}
+
+\begin{document}
+
+% Title Slide
+\begin{frame}
+    \titlepage
+\end{frame}
+
+% Ollama Slide 1: Binary Setup
+\begin{frame}[fragile]{Ollama Installation: Stable Local Binary Setup}
+    To bypass broken latest-redirect links, download a known stable release binary (\texttt{v0.11.4}):
+    \begin{lstlisting}[language=bash]
+# 1. Download stable AMD64 tgz archive to /tmp
+cd /tmp
+wget -O ollama.tgz https://github.com/ollama/ollama/releases/download/v0.11.4/ollama-linux-amd64.tgz
+
+# 2. Extract and move to local user bin directory
+tar -xzf ollama.tgz
+mkdir -p $HOME/.local/bin
+mv bin/ollama $HOME/.local/bin/
+chmod +x $HOME/.local/bin/ollama
+    \end{lstlisting}
+    \begin{itemize}
+        \item Verify that the archive is a full binary (hundreds of MB, not a 9-byte redirect file).
+    \end{itemize}
+\end{frame}
+
+% Ollama Slide 2: Path & Serve
+\begin{frame}[fragile]{Ollama PATH \& Daemon Service Setup}
+    Configure the shell environment to make the binary accessible globally and launch the service:
+    \begin{lstlisting}[language=bash]
+# Add local bin to PATH (e.g. in ~/.bashrc or ~/.zshrc)
+echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+
+# Verify the executable is resolved
+ollama --version
+
+# Start the local daemon service background task
+ollama serve
+    \end{lstlisting}
+    \begin{itemize}
+        \item \textbf{Firewall Fallback}: If the network blocks GitHub release assets, immediately switch to \texttt{llama.cpp} with GGUF files and grammar-constrained decoding.
+    \end{itemize}
+\end{frame}
+
+% Ollama Slide 3: GPU & VRAM Optimization
+\begin{frame}[fragile]{Ollama Performance Tuning (GPU \& VRAM Aliases)}
+    Use environment overrides to optimize VRAM, parallelism, and context limits in your shell profile:
+    \begin{lstlisting}[language=bash]
+# Example: Restart Ollama with 32K context, Flash Attention, and 2h keep-alive
+alias ollama-restart-32k='pkill -f "ollama serve"; sleep 2; nohup env CUDA_VISIBLE_DEVICES=0,1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_KEEP_ALIVE=120m OLLAMA_DEBUG=1 $HOME/.local/bin/ollama serve > ~/ollama.log 2>&1 & echo "Ollama restarted (ctx=32768)"'
+    \end{lstlisting}
+    \begin{itemize}
+        \item \textbf{CUDA\_VISIBLE\_DEVICES}: Restricts execution to specific GPU IDs (e.g., \texttt{0,1}).
+        \item \textbf{OLLAMA\_KEEP\_ALIVE}: Retains model in VRAM (e.g., \texttt{120m} or 2 hours) to avoid offloading lag.
+        \item \textbf{OLLAMA\_NUM\_PARALLEL=1}: Allocates complete compute capacity to a single active query.
+        \item \textbf{OLLAMA\_CONTEXT\_LENGTH}: Allocates VRAM and token budget (e.g., \texttt{32768}) for long prompts.
+    \end{itemize}
+\end{frame}
+
+
+% Pipeline Overview
+\begin{frame}{The Multi-Agent Pipeline Overview}
+    A stateful pipeline consists of 6 core stages:
+    \begin{enumerate}
+        \item \textbf{State Definition}: Centralized shared memory.
+        \item \textbf{Validation Schemas}: Pydantic models for structured checker responses.
+        \item \textbf{Generator Nodes}: LLM chains producing content based on state.
+        \item \textbf{Validator Nodes}: Reviewers reporting corrections and feedback.
+        \item \textbf{Loop Routers}: Conditional edges controlling retry limits.
+        \item \textbf{Tool \& Orchestration wrappers}: Packaging graphs for root agents.
+    \end{enumerate}
+\end{frame}
+
+% Stage 1: State Schemas
+\begin{frame}[fragile]{Stage 1: State Schemas (Centralized Memory)}
+    LangGraph states act as a key-value store passed from node to node:
+    \begin{lstlisting}
+from typing import TypedDict, Optional, List
+
+class PlannerState(TypedDict):
+    topic: str
+    blog_outline: Optional[str]
+    feedback: Optional[List[str]]
+    retry_count: int
+
+class WriterState(TypedDict):
+    blog_outline: str
+    blog_post: Optional[str]
+    feedback: Optional[List[str]]
+    retry_count: int
+    \end{lstlisting}
+    \begin{itemize}
+        \item State keys track inputs, intermediate drafts, feedback lists, and retries.
+    \end{itemize}
+\end{frame}
+
+% Stage 2: Validation Schemas
+\begin{frame}[fragile]{Stage 2: Validation Schemas (Pydantic)}
+    Pydantic structures are used to retrieve strict JSON validation metrics from Ollama:
+    \begin{lstlisting}
+from pydantic import BaseModel, Field
+from typing import Literal, List
+
+class OutlineValidation(BaseModel):
+    status: Literal["ok", "retry"] = Field(
+        description="Whether the outline is valid ('ok') or needs revision ('retry')"
+    )
+    feedback: List[str] = Field(
+        default=[],
+        description="List of issues or missing elements if status is 'retry'"
+    )
+    \end{lstlisting}
+    \begin{itemize}
+        \item \texttt{Literal["ok", "retry"]} defines strict target state options.
+        \item \texttt{feedback} lists items that must be resolved in the next iteration.
+    \end{itemize}
+\end{frame}
+
+% Stage 3: Generator Nodes
+\begin{frame}[fragile]{Stage 3: Generator Node Implementation}
+    Generator nodes read state, construct dynamic prompts, and save responses back:
+    \begin{lstlisting}
+def planner_node(state: PlannerState) -> dict:
+    topic = state["topic"]
+    feedback = state.get("feedback")
+    
+    if feedback:
+        feedback_section = "Previous outline failed validation. Address the following feedback:\n" + "\n".join(f"- {f}" for f in feedback)
+    else:
+        feedback_section = ""
+        
+    prompt = PLANNER_PROMPT.format(topic=topic, feedback_section=feedback_section)
+    response = llm.invoke(prompt)
+    return {"blog_outline": response.content}
+    \end{lstlisting}
+    \begin{itemize}
+        \item If \texttt{feedback} is present, the node automatically appends correction instructions.
+    \end{itemize}
+\end{frame}
+
+% Stage 4: Validator Nodes & Fallback
+\begin{frame}[fragile]{Stage 4: Validator Node (Structured call + JSON Fallback)}
+    Validators request structured validation data. Fallback parsing handles local model quirks:
+    \begin{lstlisting}
+def planner_validator_node(state: PlannerState) -> dict:
+    outline = state["blog_outline"]
+    retry_count = state.get("retry_count", 0)
+    prompt = OUTLINE_CHECKER_PROMPT.format(blog_outline=outline)
+    try:
+        # Structured output call
+        validation = llm.with_structured_output(OutlineValidation).invoke(prompt)
+        status, feedback = validation.status, validation.feedback
+    except Exception:
+        # Text-based JSON fallback parser (custom regex/json parser)
+        status, feedback = fallback_json_parser(prompt)
+        
+    new_retry_count = retry_count + 1 if status == "retry" else retry_count
+    return {"feedback": feedback if status == "retry" else [], "retry_count": new_retry_count}
+    \end{lstlisting}
+\end{frame}
+
+% Stage 5: Loop Routers
+\begin{frame}[fragile]{Stage 5: Loop Routers (Conditional Edges)}
+    State graphs require router functions to determine state trajectories:
+    \begin{lstlisting}
+def planner_router(state: PlannerState) -> str:
+    feedback = state.get("feedback")
+    retry_count = state.get("retry_count", 0)
+    
+    if not feedback or retry_count >= 3:
+        return "end"     # Route to Graph END
+    else:
+        return "retry"   # Route back to Generator Node
+
+# Graph Wiring
+planner_builder.add_conditional_edges("validator", planner_router, {"end": END, "retry": "planner"})
+    \end{lstlisting}
+    \begin{itemize}
+        \item Router evaluates loop exit requirements (validation passed OR max retries met).
+    \end{itemize}
+\end{frame}
+
+% Stage 6: Tool Wrapping
+\begin{frame}[fragile]{Stage 6: Exposing Loops as Tools (\texttt{AgentTool})}
+    Sub-graphs are exposed as standard LangChain tools so orchestrators can execute them:
+    \begin{lstlisting}
+class AgentTool(BaseTool):
+    _func: Callable = PrivateAttr()
+
+    def __init__(self, name: str, description: str, args_schema: Type[BaseModel], func: Callable, **kwargs):
+        super().__init__(name=name, description=description, args_schema=args_schema, **kwargs)
+        self._func = func
+
+    def _run(self, *args, **kwargs) -> str:
+        return self._func(*args, **kwargs)
+
+planner_tool = AgentTool(
+    name="planner_tool",
+    description="Generates a validated outline for a blog post topic.",
+    args_schema=PlannerInput,
+    func=lambda topic: robust_blog_planner.invoke({"topic": topic, "retry_count": 0}).get("blog_outline", "")
+)
+    \end{lstlisting}
+\end{frame}
+
+% Stage 7: Local Model Tool-Calling Overrides
+\begin{frame}[fragile]{Stage 7: Tool-Calling Parser Override (Ollama)}
+    Local LLMs write tool commands as text instead of populating metadata. This wrapper fixes it:
+    \begin{lstlisting}
+class OllamaToolCallingWrapper:
+    def __init__(self, model):
+        self.model = model
+
+    def bind_tools(self, tools, **kwargs):
+        bound_model = self.model.bind_tools(tools, **kwargs)
+        # Intercept output message and parse JSON string into standard tool_calls list
+        return bound_model | parse_ollama_tool_calls
+
+    def __getattr__(self, name):
+        return getattr(self.model, name)
+    \end{lstlisting}
+    \begin{itemize}
+        \item Keeps tool calling compatible with standard LangGraph \texttt{create\_react\_agent}.
+    \end{itemize}
+\end{frame}
+
+% Stage 8: Root Orchestrator
+\begin{frame}[fragile]{Stage 8: Root Agent Orchestration}
+    The root agent uses the custom tools to run the planning and writing pipelines in sequence:
+    \begin{lstlisting}
+system_prompt = (
+    "You are a professional blogging assistant named Blogger.\n"
+    "1. Call `planner_tool` to generate a structured outline.\n"
+    "2. Call `writer_tool` to write the draft based on that outline.\n"
+    "3. Generate 3 alternate titles and 2 tweet hooks."
+)
+
+blogger_agent = create_react_agent(
+    model=OllamaToolCallingWrapper(llm),
+    tools=[planner_tool, writer_tool],
+    prompt=system_prompt
+)
+    \end{lstlisting}
+\end{frame}
+
+% Application: Minotaur Solver Explainer
+\begin{frame}{Application 1: Minotaur Solver Log Explainer}
+    How to apply this code pattern to analyze branch-and-bound solver logs:
+    \begin{itemize}
+        \item \textbf{State Definition}: Stores log text, heuristics used, and explanations.
+        \item \textbf{Log Chunker Tool}: Extracts relevant log blocks (replaces \texttt{planner\_tool}).
+        \item \textbf{Decision Analyzer Node}: Translates cut operations and bound selections into plain English (replaces \texttt{writer\_tool}).
+        \item \textbf{Log Validator}: Uses Pydantic to check if variables and bound values match the original log data.
+        \item \textbf{Fallback/Retry}: Retries explanation if validator spots numeric inconsistencies.
+    \end{itemize}
+\end{frame}
+
+% Application: Operations Research (OR) Agent
+\begin{frame}{Application 2: Operations Research (OR) Coding Agent}
+    How to apply this code pattern to write and compile solver models (e.g. Pyomo):
+    \begin{itemize}
+        \item \textbf{State Definition}: Stores mathematical equations, generated python script, execution trace, and stderr logs.
+        \item \textbf{OR Planner}: Drafts decision variables, objectives, and constraints.
+        \item \textbf{OR Coder}: Generates Python code utilizing Pyomo/CBC libraries.
+        \item \textbf{Execution Loop}: Runs the code. If python raises syntax/runtime exceptions, captures the stderr trace, writes it to state, and loops back to Coder (up to 3 times).
+    \end{itemize}
+\end{frame}
+
+% Summary
+\begin{frame}{Summary: Customizing your AI Agents}
+    \begin{itemize}
+        \item \textbf{State Graphs}: Use LangGraph to map nodes and define logical pathways.
+        \item \textbf{Strict Boundaries}: Define validator checkpoints using Pydantic models.
+        \item \textbf{Encapsulation}: Package complex graphs into tools using \texttt{AgentTool} to keep root agents lightweight.
+        \item \textbf{Local Execution}: Use wrappers like \texttt{OllamaToolCallingWrapper} to resolve local model formatting quirks.
+    \end{itemize}
+\end{frame}
+
+\end{document}

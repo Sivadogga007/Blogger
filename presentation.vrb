@@ -1,0 +1,16 @@
+\frametitle{Stage 8: Root Agent Orchestration}
+The root agent uses the custom tools to run the planning and writing pipelines in sequence:
+    \begin{lstlisting}
+system_prompt = (
+    "You are a professional blogging assistant named Blogger.\n"
+    "1. Call `planner_tool` to generate a structured outline.\n"
+    "2. Call `writer_tool` to write the draft based on that outline.\n"
+    "3. Generate 3 alternate titles and 2 tweet hooks."
+)
+
+blogger_agent = create_react_agent(
+    model=OllamaToolCallingWrapper(llm),
+    tools=[planner_tool, writer_tool],
+    prompt=system_prompt
+)
+    \end{lstlisting}

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.4.10)  14 JUN 2026 22:28
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.4.10)  16 JUN 2026 14:33
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -977,15 +977,15 @@ enc}]
 ]
 \openout4 = `presentation.vrb'.
 
- (./presentation.vrb)
-LaTeX Font Info:    Font shape `OT1/cmtt/bx/n' in size <12> not available
-(Font)              Font shape `OT1/cmtt/m/n' tried instead on input line 238.
- [11
+ (./presentation.vrb) [11
 
 ]
 \openout4 = `presentation.vrb'.
 
  (./presentation.vrb)
+LaTeX Font Info:    Font shape `OT1/cmtt/bx/n' in size <12> not available
+(Font)              Font shape `OT1/cmtt/m/n' tried instead on input line 248.
+
 [12
 
 ]
@@ -993,11 +993,21 @@ LaTeX Font Info:    Font shape `OT1/cmtt/bx/n' in size <12> not available
 
  (./presentation.vrb) [13
 
-] [14
+]
+\openout4 = `presentation.vrb'.
 
-] [15
+ (./presentation.vrb) [14
 
-] [16
+]
+<or_agent_architecture_flow.png, id=94, 246.6816pt x 246.6816pt>
+File: or_agent_architecture_flow.png Graphic file (type png)
+<use or_agent_architecture_flow.png>
+Package pdftex.def Info: or_agent_architecture_flow.png  used on input line 291
+.
+(pdftex.def)             Requested size: 190.06961pt x 190.06604pt.
+ [15
+
+ <./or_agent_architecture_flow.png>] [16
 
 ]
 \tf@nav=\write6
@@ -1018,10 +1028,10 @@ Package rerunfilecheck Info: File `presentation.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 23290 strings out of 469006
- 436277 string characters out of 5454813
- 1181291 words of memory out of 5000000
- 51491 multiletter control sequences out of 15000+600000
+ 23306 strings out of 469006
+ 436702 string characters out of 5454813
+ 1153408 words of memory out of 5000000
+ 51505 multiletter control sequences out of 15000+600000
  636330 words of font info for 72 fonts, out of 8000000 for 9000
  319 hyphenation exceptions out of 8191
  101i,11n,107p,405b,1340s stack positions out of 10000i,1000n,20000p,200000b,200000s
@@ -1034,10 +1044,10 @@ amsfonts/cm/cmtt12.pfb></usr/local/texlive/2026basic/texmf-dist/fonts/type1/pub
 lic/amsfonts/cm/cmtt8.pfb></usr/local/texlive/2026basic/texmf-dist/fonts/type1/
 public/amsfonts/symbols/msam10.pfb></usr/local/texlive/2026basic/texmf-dist/fon
 ts/type1/public/cm-super/sftt0800.pfb>
-Output written on presentation.pdf (16 pages, 113827 bytes).
+Output written on presentation.pdf (16 pages, 364405 bytes).
 PDF statistics:
- 149 PDF objects out of 1000 (max. 8388607)
+ 150 PDF objects out of 1000 (max. 8388607)
  107 compressed objects within 2 object streams
  33 named destinations out of 1000 (max. 500000)
- 43 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 48 words of extra memory for PDF output out of 10000 (max. 10000000)
 

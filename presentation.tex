@@ -26,9 +26,9 @@
     stringstyle=\color{black}
 }
 
-\title{Building Stateful, Self-Correcting AI Agents}
+\title{Building Stateful, Self-Correcting OR Agents}
 \subtitle{A Code-First Developer's Reference Guide}
-\author{Multi-Agent Pipeline Architecture}
+\author{Operations Research Pipeline Architecture}
 \date{June 2026}
 
 \begin{document}
@@ -38,7 +38,7 @@
     \titlepage
 \end{frame}
 
-% Ollama Slide 1: Binary Setup
+% Slide 2: Ollama Setup 1
 \begin{frame}[fragile]{Ollama Installation: Stable Local Binary Setup}
     To bypass broken latest-redirect links, download a known stable release binary (\texttt{v0.11.4}):
     \begin{lstlisting}[language=bash]
@@ -57,7 +57,7 @@ chmod +x $HOME/.local/bin/ollama
     \end{itemize}
 \end{frame}
 
-% Ollama Slide 2: Path & Serve
+% Slide 3: Ollama Setup 2
 \begin{frame}[fragile]{Ollama PATH \& Daemon Service Setup}
     Configure the shell environment to make the binary accessible globally and launch the service:
     \begin{lstlisting}[language=bash]
@@ -76,7 +76,7 @@ ollama serve
     \end{itemize}
 \end{frame}
 
-% Ollama Slide 3: GPU & VRAM Optimization
+% Slide 4: Ollama Setup 3
 \begin{frame}[fragile]{Ollama Performance Tuning (GPU \& VRAM Aliases)}
     Use environment overrides to optimize VRAM, parallelism, and context limits in your shell profile:
     \begin{lstlisting}[language=bash]
@@ -91,57 +91,56 @@ alias ollama-restart-32k='pkill -f "ollama serve"; sleep 2; nohup env CUDA_VISIB
     \end{itemize}
 \end{frame}
 
-
-% Pipeline Overview
-\begin{frame}{The Multi-Agent Pipeline Overview}
-    A stateful pipeline consists of 6 core stages:
+% Slide 5: Pipeline Overview
+\begin{frame}{The Multi-Agent OR Pipeline Overview}
+    A stateful self-correcting Operations Research (OR) pipeline consists of 6 core stages:
     \begin{enumerate}
-        \item \textbf{State Definition}: Centralized shared memory.
-        \item \textbf{Validation Schemas}: Pydantic models for structured checker responses.
-        \item \textbf{Generator Nodes}: LLM chains producing content based on state.
-        \item \textbf{Validator Nodes}: Reviewers reporting corrections and feedback.
-        \item \textbf{Loop Routers}: Conditional edges controlling retry limits.
-        \item \textbf{Tool \& Orchestration wrappers}: Packaging graphs for root agents.
+        \item \textbf{State Definition}: Centralized shared memory models.
+        \item \textbf{Validation Schemas}: Pydantic structures for math and code checkers.
+        \item \textbf{Formulator Node}: Translates word problems into LaTeX mathematical models.
+        \item \textbf{Coder Node}: Translates mathematical models into executable solver scripts.
+        \item \textbf{Validator Nodes}: Employs both static syntax analyses and LLM logic reviews.
+        \item \textbf{Loop Routers \& Tool Wrappers}: Connects sub-graphs into reusable agent tools.
     \end{enumerate}
 \end{frame}
 
-% Stage 1: State Schemas
+% Slide 6: Stage 1 State Schemas
 \begin{frame}[fragile]{Stage 1: State Schemas (Centralized Memory)}
-    LangGraph states act as a key-value store passed from node to node:
+    LangGraph states act as key-value stores shared by loop nodes:
     \begin{lstlisting}
 from typing import TypedDict, Optional, List
 
-class PlannerState(TypedDict):
-    topic: str
-    blog_outline: Optional[str]
+class FormulationState(TypedDict):
+    problem_description: str
+    math_formulation: Optional[str]
     feedback: Optional[List[str]]
     retry_count: int
 
-class WriterState(TypedDict):
-    blog_outline: str
-    blog_post: Optional[str]
+class CodingState(TypedDict):
+    math_formulation: str
+    solver_code: Optional[str]
     feedback: Optional[List[str]]
     retry_count: int
     \end{lstlisting}
     \begin{itemize}
-        \item State keys track inputs, intermediate drafts, feedback lists, and retries.
+        \item State keys track inputs, intermediate models (\texttt{math\_formulation}), code (\texttt{solver\_code}), feedback lists, and retry counts.
     \end{itemize}
 \end{frame}
 
-% Stage 2: Validation Schemas
+% Slide 7: Stage 2 Validation Schemas
 \begin{frame}[fragile]{Stage 2: Validation Schemas (Pydantic)}
     Pydantic structures are used to retrieve strict JSON validation metrics from Ollama:
     \begin{lstlisting}
 from pydantic import BaseModel, Field
 from typing import Literal, List
 
-class OutlineValidation(BaseModel):
+class FormulationValidation(BaseModel):
     status: Literal["ok", "retry"] = Field(
-        description="Whether the outline is valid ('ok') or needs revision ('retry')"
+        description="Whether the math formulation is valid ('ok') or needs revision ('retry')"
     )
     feedback: List[str] = Field(
         default=[],
-        description="List of issues or missing elements if status is 'retry'"
+        description="Feedback list of missing, unclear, or mathematically incorrect elements"
     )
     \end{lstlisting}
     \begin{itemize}
@@ -150,95 +149,106 @@ class OutlineValidation(BaseModel):
     \end{itemize}
 \end{frame}
 
-% Stage 3: Generator Nodes
-\begin{frame}[fragile]{Stage 3: Generator Node Implementation}
-    Generator nodes read state, construct dynamic prompts, and save responses back:
+% Slide 8: Stage 3 Generator Nodes
+\begin{frame}[fragile]{Stage 3: OR Formulator Node Implementation}
+    Formulator node reads problem description, constructs prompts, and saves mathematical LaTeX updates:
     \begin{lstlisting}
-def planner_node(state: PlannerState) -> dict:
-    topic = state["topic"]
+def formulator_node(state: FormulationState) -> dict:
+    problem_description = state["problem_description"]
     feedback = state.get("feedback")
     
     if feedback:
-        feedback_section = "Previous outline failed validation. Address the following feedback:\n" + "\n".join(f"- {f}" for f in feedback)
+        feedback_section = "Previous formulation failed validation. Please address the following feedback:\n" + "\n".join(f"- {f}" for f in feedback)
     else:
         feedback_section = ""
         
-    prompt = PLANNER_PROMPT.format(topic=topic, feedback_section=feedback_section)
+    prompt = FORMULATOR_PROMPT.format(problem_description=problem_description, feedback_section=feedback_section)
     response = llm.invoke(prompt)
-    return {"blog_outline": response.content}
+    return {"math_formulation": response.content}
     \end{lstlisting}
-    \begin{itemize}
-        \item If \texttt{feedback} is present, the node automatically appends correction instructions.
-    \end{itemize}
 \end{frame}
 
-% Stage 4: Validator Nodes & Fallback
-\begin{frame}[fragile]{Stage 4: Validator Node (Structured call + JSON Fallback)}
-    Validators request structured validation data. Fallback parsing handles local model quirks:
+% Slide 9: Stage 4 Coder Node
+\begin{frame}[fragile]{Stage 4: OR Coder Node Implementation}
+    Coder node reads mathematical model and writes a complete Pyomo solver script:
     \begin{lstlisting}
-def planner_validator_node(state: PlannerState) -> dict:
-    outline = state["blog_outline"]
-    retry_count = state.get("retry_count", 0)
-    prompt = OUTLINE_CHECKER_PROMPT.format(blog_outline=outline)
-    try:
-        # Structured output call
-        validation = llm.with_structured_output(OutlineValidation).invoke(prompt)
-        status, feedback = validation.status, validation.feedback
-    except Exception:
-        # Text-based JSON fallback parser (custom regex/json parser)
-        status, feedback = fallback_json_parser(prompt)
+def coder_node(state: CodingState) -> dict:
+    math_formulation = state["math_formulation"]
+    feedback = state.get("feedback")
+    
+    if feedback:
+        feedback_section = "Previous code failed validation. Please address the following errors:\n" + "\n".join(f"- {f}" for f in feedback)
+    else:
+        feedback_section = ""
         
-    new_retry_count = retry_count + 1 if status == "retry" else retry_count
-    return {"feedback": feedback if status == "retry" else [], "retry_count": new_retry_count}
+    prompt = CODER_PROMPT.format(math_formulation=math_formulation, feedback_section=feedback_section)
+    response = llm.invoke(prompt)
+    return {"solver_code": response.content}
     \end{lstlisting}
 \end{frame}
 
-% Stage 5: Loop Routers
-\begin{frame}[fragile]{Stage 5: Loop Routers (Conditional Edges)}
-    State graphs require router functions to determine state trajectories:
+% Slide 10: Stage 5 Code Validator
+\begin{frame}[fragile]{Stage 5: Code Validator (Static Syntax + LLM Checks)}
+    The code validator checks syntax statically using Python's native AST parser, preventing runtime compilation crashes:
     \begin{lstlisting}
-def planner_router(state: PlannerState) -> str:
+def check_python_syntax(code: str) -> Optional[str]:
+    try:
+        cleaned_code = extract_raw_code(code)
+        ast.parse(cleaned_code)
+        return None
+    except SyntaxError as e:
+        return f"Syntax Error: {e.msg} on line {e.lineno}"
+
+def coder_validator_node(state: CodingState) -> dict:
+    code = state["solver_code"]
+    syntax_error = check_python_syntax(code)
+    if syntax_error:
+        return {"feedback": [syntax_error], "retry_count": state.get("retry_count", 0) + 1}
+        
+    # If syntax is valid, invoke LLM to verify mathematical logic mapping
+    ...
+    \end{lstlisting}
+\end{frame}
+
+% Slide 11: Stage 6 Loop Routers
+\begin{frame}[fragile]{Stage 6: Loop Routers (Conditional Edges)}
+    A conditional router directs state flow based on validation status and retry counts:
+    \begin{lstlisting}
+def formulator_router(state: FormulationState) -> str:
     feedback = state.get("feedback")
     retry_count = state.get("retry_count", 0)
     
     if not feedback or retry_count >= 3:
         return "end"     # Route to Graph END
     else:
-        return "retry"   # Route back to Generator Node
+        return "retry"   # Route back to Formulator Node
 
 # Graph Wiring
-planner_builder.add_conditional_edges("validator", planner_router, {"end": END, "retry": "planner"})
+formulator_builder.add_conditional_edges("validator", formulator_router, {"end": END, "retry": "formulator"})
     \end{lstlisting}
-    \begin{itemize}
-        \item Router evaluates loop exit requirements (validation passed OR max retries met).
-    \end{itemize}
 \end{frame}
 
-% Stage 6: Tool Wrapping
-\begin{frame}[fragile]{Stage 6: Exposing Loops as Tools (\texttt{AgentTool})}
-    Sub-graphs are exposed as standard LangChain tools so orchestrators can execute them:
+% Slide 12: Stage 7 Tool Wrapping
+\begin{frame}[fragile]{Stage 7: Exposing Loops as Tools (\texttt{AgentTool})}
+    The \texttt{AgentTool} wrapper allows sub-graphs to be called by other agents as simple tools:
     \begin{lstlisting}
 class AgentTool(BaseTool):
     _func: Callable = PrivateAttr()
-
-    def __init__(self, name: str, description: str, args_schema: Type[BaseModel], func: Callable, **kwargs):
-        super().__init__(name=name, description=description, args_schema=args_schema, **kwargs)
-        self._func = func
-
+    
     def _run(self, *args, **kwargs) -> str:
         return self._func(*args, **kwargs)
 
-planner_tool = AgentTool(
-    name="planner_tool",
-    description="Generates a validated outline for a blog post topic.",
-    args_schema=PlannerInput,
-    func=lambda topic: robust_blog_planner.invoke({"topic": topic, "retry_count": 0}).get("blog_outline", "")
+formulator_tool = AgentTool(
+    name="formulator_tool",
+    description="Generates a LaTeX model from a problem description.",
+    args_schema=FormulationInput,
+    func=lambda problem: robust_or_formulator.invoke({"problem_description": problem, "retry_count": 0}).get("math_formulation", "")
 )
     \end{lstlisting}
 \end{frame}
 
-% Stage 7: Local Model Tool-Calling Overrides
-\begin{frame}[fragile]{Stage 7: Tool-Calling Parser Override (Ollama)}
+% Slide 13: Stage 8 Local Model Tool-Calling Wrapper
+\begin{frame}[fragile]{Stage 8: Tool-Calling Parser Override (Ollama)}
     Local LLMs write tool commands as text instead of populating metadata. This wrapper fixes it:
     \begin{lstlisting}
 class OllamaToolCallingWrapper:
@@ -253,55 +263,35 @@ class OllamaToolCallingWrapper:
     def __getattr__(self, name):
         return getattr(self.model, name)
     \end{lstlisting}
-    \begin{itemize}
-        \item Keeps tool calling compatible with standard LangGraph \texttt{create\_react\_agent}.
-    \end{itemize}
 \end{frame}
 
-% Stage 8: Root Orchestrator
-\begin{frame}[fragile]{Stage 8: Root Agent Orchestration}
-    The root agent uses the custom tools to run the planning and writing pipelines in sequence:
+% Slide 14: Stage 9 Root Agent Orchestration
+\begin{frame}[fragile]{Stage 9: Root Agent Orchestration}
+    The root agent uses the custom tools to run the formulation and coding pipelines in sequence:
     \begin{lstlisting}
 system_prompt = (
-    "You are a professional blogging assistant named Blogger.\n"
-    "1. Call `planner_tool` to generate a structured outline.\n"
-    "2. Call `writer_tool` to write the draft based on that outline.\n"
-    "3. Generate 3 alternate titles and 2 tweet hooks."
+    "You are a professional Operations Research assistant named OR_Solver.\n"
+    "1. Call `formulator_tool` to generate mathematical formulation.\n"
+    "2. Call `coder_tool` to write Python solver code based on that formulation."
 )
 
 blogger_agent = create_react_agent(
     model=OllamaToolCallingWrapper(llm),
-    tools=[planner_tool, writer_tool],
+    tools=[formulator_tool, coder_tool],
     prompt=system_prompt
 )
     \end{lstlisting}
 \end{frame}
 
-% Application: Minotaur Solver Explainer
-\begin{frame}{Application 1: Minotaur Solver Log Explainer}
-    How to apply this code pattern to analyze branch-and-bound solver logs:
-    \begin{itemize}
-        \item \textbf{State Definition}: Stores log text, heuristics used, and explanations.
-        \item \textbf{Log Chunker Tool}: Extracts relevant log blocks (replaces \texttt{planner\_tool}).
-        \item \textbf{Decision Analyzer Node}: Translates cut operations and bound selections into plain English (replaces \texttt{writer\_tool}).
-        \item \textbf{Log Validator}: Uses Pydantic to check if variables and bound values match the original log data.
-        \item \textbf{Fallback/Retry}: Retries explanation if validator spots numeric inconsistencies.
-    \end{itemize}
+% Slide 15: Pipeline Flow Chart
+\begin{frame}{Operations Research Multi-Agent Pipeline Flow}
+    \begin{center}
+        \includegraphics[height=0.78\textheight]{or_agent_architecture_flow.png}
+    \end{center}
 \end{frame}
 
-% Application: Operations Research (OR) Agent
-\begin{frame}{Application 2: Operations Research (OR) Coding Agent}
-    How to apply this code pattern to write and compile solver models (e.g. Pyomo):
-    \begin{itemize}
-        \item \textbf{State Definition}: Stores mathematical equations, generated python script, execution trace, and stderr logs.
-        \item \textbf{OR Planner}: Drafts decision variables, objectives, and constraints.
-        \item \textbf{OR Coder}: Generates Python code utilizing Pyomo/CBC libraries.
-        \item \textbf{Execution Loop}: Runs the code. If python raises syntax/runtime exceptions, captures the stderr trace, writes it to state, and loops back to Coder (up to 3 times).
-    \end{itemize}
-\end{frame}
-
-% Summary
-\begin{frame}{Summary: Customizing your AI Agents}
+% Slide 16: Summary
+\begin{frame}{Summary: Customizing OR Agent Workflows}
     \begin{itemize}
         \item \textbf{State Graphs}: Use LangGraph to map nodes and define logical pathways.
         \item \textbf{Strict Boundaries}: Define validator checkpoints using Pydantic models.

@@ -1,49 +1,49 @@
 import unittest
 from agent import (
-    robust_blog_planner,
-    robust_blog_writer,
-    planner_tool,
-    writer_tool,
+    robust_or_formulator,
+    robust_or_coder,
+    formulator_tool,
+    coder_tool,
     blogger_agent
 )
 
-class TestBloggerWorkflow(unittest.TestCase):
+class TestORAgentWorkflow(unittest.TestCase):
     
-    def test_planner_graph_structure(self):
-        """Verify the planner graph compile successfully and contains expected nodes."""
-        self.assertIsNotNone(robust_blog_planner)
-        graph = robust_blog_planner.get_graph()
+    def test_formulator_graph_structure(self):
+        """Verify the formulator graph compiles successfully and contains expected nodes."""
+        self.assertIsNotNone(robust_or_formulator)
+        graph = robust_or_formulator.get_graph()
         self.assertIsNotNone(graph)
         nodes = list(graph.nodes.keys())
-        self.assertIn("planner", nodes)
+        self.assertIn("formulator", nodes)
         self.assertIn("validator", nodes)
 
-    def test_writer_graph_structure(self):
-        """Verify the writer graph compiles successfully and contains expected nodes."""
-        self.assertIsNotNone(robust_blog_writer)
-        graph = robust_blog_writer.get_graph()
+    def test_coder_graph_structure(self):
+        """Verify the coder graph compiles successfully and contains expected nodes."""
+        self.assertIsNotNone(robust_or_coder)
+        graph = robust_or_coder.get_graph()
         self.assertIsNotNone(graph)
         nodes = list(graph.nodes.keys())
-        self.assertIn("writer", nodes)
+        self.assertIn("coder", nodes)
         self.assertIn("validator", nodes)
 
     def test_tools_configuration(self):
-        """Verify planner_tool and writer_tool are instantiated correctly with correct schemas."""
-        self.assertEqual(planner_tool.name, "planner_tool")
-        self.assertIn("outline", planner_tool.description.lower())
+        """Verify formulator_tool and coder_tool are instantiated correctly with correct schemas."""
+        self.assertEqual(formulator_tool.name, "formulator_tool")
+        self.assertIn("mathematical model", formulator_tool.description.lower())
         
-        self.assertEqual(writer_tool.name, "writer_tool")
-        self.assertIn("blog post", writer_tool.description.lower())
+        self.assertEqual(coder_tool.name, "coder_tool")
+        self.assertIn("python script", coder_tool.description.lower())
         
-        self.assertIsNotNone(planner_tool.args_schema)
-        self.assertIsNotNone(writer_tool.args_schema)
+        self.assertIsNotNone(formulator_tool.args_schema)
+        self.assertIsNotNone(coder_tool.args_schema)
         
         # Check input schemas
-        self.assertIn("topic", planner_tool.args_schema.model_fields)
-        self.assertIn("outline", writer_tool.args_schema.model_fields)
+        self.assertIn("problem_description", formulator_tool.args_schema.model_fields)
+        self.assertIn("math_formulation", coder_tool.args_schema.model_fields)
 
     def test_root_agent_compilation(self):
-        """Verify the root blogger agent is compiled."""
+        """Verify the root OR agent is compiled."""
         self.assertIsNotNone(blogger_agent)
 
 if __name__ == "__main__":

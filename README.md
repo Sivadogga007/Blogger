@@ -1,100 +1,69 @@
-# Multi-Agent Blogger
+# Mini Operations Research (OR) Solver Agent
 
-A collaborative, self-correcting multi-agent blog post planning and writing system built with **LangChain**, **LangGraph**, **LangSmith**, and **Ollama**.
+A stateful, self-correcting multi-agent optimization solver system built with **LangChain**, **LangGraph**, and **Ollama**.
 
-The system utilizes local LLMs (e.g. `qwen2.5-coder:32b`) to structure, write, validate, and polish blog posts.
+The system accepts a raw business optimization problem description in natural language and outputs:
+1. A structured **LaTeX/Markdown mathematical formulation** (variables, objective function, and constraints).
+2. A complete, syntactically verified **Python solver script** using Pyomo/PuLP.
 
-## Architecture
+---
 
-The system implements a hierarchical, self-correcting multi-agent workflow:
+## System Architecture
 
-![Multi-Agent System Architecture](agent_architecture_flow.png)
+The agent architecture uses two nested self-correcting loop sub-graphs orchestrated by a root agent:
 
-```mermaid
-graph TD
-    User([Topic]) --> Blogger[Blogger Root Agent]
-    Blogger --> planner_tool[planner_tool]
-    Blogger --> writer_tool[writer_tool]
-    
-    subgraph RobustBlogPlanner Loop
-        planner_tool --> Planner[BlogPlanner Sub-Agent]
-        Planner --> OutlineChecker[OutlineValidationChecker]
-        OutlineChecker -- "retry (up to 3x)" --> Planner
-    end
-    
-    subgraph RobustBlogWriter Loop
-        writer_tool --> Writer[BlogWriter Sub-Agent]
-        Writer --> PostChecker[BlogPostValidationChecker]
-        PostChecker -- "retry (up to 3x)" --> Writer
-    end
-    
-    writer_tool --> Output[Blog Post, Catchy Titles, Tweet Hooks]
-```
+![Operations Research Multi-Agent System Architecture](or_agent_architecture_flow.png)
 
+### Core Components
 
-1. **BlogPlanner Sub-Agent**: Generates a structured blog post outline (title, intro, 4-6 sections, conclusion) in Markdown.
-2. **OutlineValidationChecker**: Reviews the outline. Returns "ok" if valid, or "retry" with structural feedback.
-3. **RobustBlogPlanner Loop**: Wraps the planner and validation checker. Automatically retries generation up to 3 times on validation failure.
-4. **BlogWriter Sub-Agent**: Generates the full technical article matching the outline structure, tailored for software engineers.
-5. **BlogPostValidationChecker**: Evaluates the blog post against the outline and checks for stubs, placeholders, style issues, and format.
-6. **RobustBlogWriter Loop**: Wraps the writer and validation checker. Automatically retries writing up to 3 times on validation failure.
-7. **AgentTool Wrapper**: Integrates sub-graphs as standard LangChain tools (`planner_tool` and `writer_tool`).
-8. **Blogger Root Agent**: Orchestrates the top-level execution. Calls the tools in sequence and generates 3 alternate titles and 2 tweet hooks for the final output.
+1. **OR Formulator**: Translates natural language optimization descriptions into formal mathematical models (LaTeX/Markdown).
+2. **Formulation Validator**: Inspects the mathematical model. If it lacks bounds, variables, or objective logic, it triggers the formulator loop to self-correct (up to 3 retries).
+3. **OR Coder**: Translates the approved mathematical formulation into Pyomo/PuLP python solver code.
+4. **Code Validator**: Operates on two levels:
+   - **Static Syntax Check**: Employs Python's native `ast.parse` to statically verify the code is syntactically sound. If syntax errors exist, it routes immediately back to the coder with error details.
+   - **Semantic Logic Check**: Invokes the LLM to verify that variables, bounds, objectives, and constraints map correctly to the mathematical formulation.
+5. **OR Solver Root Agent**: Coordinates the tools, executing the formulator loop first, then the coder loop, and outputting the formatted solution.
 
 ---
 
 ## Setup & Configuration
 
 ### Prerequisites
-- Python 3.8+ (Tested on Python 3.14)
-- Ollama running locally
+- Python 3.8+ (Statically verifies code syntax using python standard library)
+- Ollama running locally at `http://localhost:11434`
 
-### 1. Install Ollama and pull the Model
-Make sure Ollama is installed and running at `http://localhost:11434`. Pull the default model:
+### 1. Pull the Default LLM
+Pull the default reasoning/thinking model:
 ```bash
-ollama pull qwen2.5-coder:32b
-```
-*(You can also use other models like `qwen3:14b` or `qwen2.5:14b` by changing the environment configuration)*.
-
-### 2. Install Python Dependencies
-The required packages should be installed in your python environment:
-```bash
-pip install langchain langchain-core langchain-ollama langgraph langchain-community pydantic python-dotenv
+ollama pull qwen3:30b-a3b
 ```
 
-### 3. Environment Variables
-Copy `.env.example` to `.env` and adjust the variables:
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` and configure your local Ollama port:
 ```bash
 cp .env.example .env
-```
-Inside `.env`:
-```env
-OLLAMA_MODEL=qwen2.5-coder:32b
-OLLAMA_BASE_URL=http://localhost:11434
-
-# Enable LangSmith Tracing if desired
-LANGCHAIN_TRACING_V2=true
-LANGCHAIN_API_KEY=your-api-key
-LANGCHAIN_PROJECT=multi-agent-blogger
 ```
 
 ---
 
-## Running the Application
+## Running the Solver
 
 ### 1. Run Unit Tests
-Verify the graph setups and tool configuration schemas:
+Verify the graph configurations, nodes, and tools:
 ```bash
 python3 test_agent.py
 ```
 
-### 2. Run the Blogger CLI
-Generate a blog post by passing the topic as an argument:
+### 2. Execute the CLI
+To solve a problem, run `main.py` with the `--problem` argument:
 ```bash
-python3 main.py --topic "Designing Robust Multi-Agent Workflows with LangGraph"
+python3 main.py --problem "A farmer wants to maximize crop revenue on 100 acres. Corn yields $500/acre and requires 2 hours of labor/acre. Wheat yields $300/acre and requires 1 hour of labor/acre. Total labor available is 150 hours. Formulate and solve."
 ```
-Or run without arguments to enter an interactive prompt:
+If you run without arguments, the CLI will solve a classic factory product production planning LP:
 ```bash
 python3 main.py
 ```
-The program will display the step-by-step progress of the root orchestrator and individual sub-agent loops, and then write the final markdown article and promotion items to a file (e.g. `blog_post_<slug>.md`).
+
+### 3. Generated Outputs
+- **`or_solver_output.md`**: Combined LaTeX mathematical formulation and Python solver code.
+- **`solve_model.py`**: Clean, extracted, executable Python script containing the solver execution code.
